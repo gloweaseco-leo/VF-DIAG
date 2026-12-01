@@ -1,0 +1,18 @@
+# Future VF private HTTPS edge. Deploy does not load this file, and this round does not start it.
+# Do not add a host port for 8787. Do not point veyfront.com here until a separate cutover.
+
+services:
+  edge:
+    image: caddy:2.8.4
+    profiles: ["internal-https"]
+    restart: unless-stopped
+    depends_on:
+      worker:
+        condition: service_healthy
+    networks:
+      - vfdiag-production
+    volumes:
+      - ./ops/cloud/Caddyfile.internal:/etc/caddy/Caddyfile:ro
+      - /var/lib/vfdiag-deploy/certs:/certs:ro
+    mem_limit: 128m
+    cpus: "0.25"

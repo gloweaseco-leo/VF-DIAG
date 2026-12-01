@@ -1,0 +1,6 @@
+[Unit]
+Description=VF-DIAG resource sample
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vfdiag-metrics

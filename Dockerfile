@@ -42,13 +42,19 @@ COPY contracts ./contracts
 COPY fixtures ./fixtures
 COPY src ./src
 
+ARG GIT_SHA=unknown
 ENV NODE_ENV=production \
     VFDIAG_BIND=0.0.0.0 \
     VFDIAG_PORT=8787 \
     VFDIAG_DATA_DIR=/var/lib/vfdiag \
     SITEONE_BIN=/usr/local/bin/siteone-crawler \
     SITEONE_VERSION=2.5.1 \
-    VFDIAG_CHROMIUM=/usr/bin/chromium
+    VFDIAG_CHROMIUM=/usr/bin/chromium \
+    VFDIAG_GIT_SHA=${GIT_SHA}
+LABEL org.opencontainers.image.title="vfdiag-worker" \
+      org.opencontainers.image.revision="${GIT_SHA}" \
+      vfdiag.siteone.version="2.5.1" \
+      vfdiag.siteone.tarball.sha256="bd96b9502563aea2581fc248625871e69b60d7f1bb68a484f226c551c73706fd"
 
 EXPOSE 8787
 ENTRYPOINT ["vfdiag-entrypoint"]

@@ -21,6 +21,7 @@ const BLOCKED_NAMES = new Set([
   "localhost.localdomain",
   "metadata.google.internal",
   "metadata.internal",
+  "metadata.tencentyun.com",
 ]);
 
 export async function evaluateTarget(

@@ -4,8 +4,9 @@ import { accessLog, redactSecrets } from "./redact.ts";
 import { parseCreateJob } from "./request.ts";
 import { readAdmissionHeaders, type AdmissionIdentity } from "../jobs/admission.ts";
 import type { JobService } from "../jobs/service.ts";
+import type { ServicePosture } from "../production.ts";
 
-export function createHttpServer(options: { token: string; jobs: JobService; ratePerMinute?: number }) {
+export function createHttpServer(options: { token: string; jobs: JobService; ratePerMinute?: number; posture?: ServicePosture }) {
   const hits = new Map<string, number[]>();
   return createServer((req, res) => {
     void handle(req, res, options, hits).catch((error: unknown) => {
@@ -22,7 +23,7 @@ export function createHttpServer(options: { token: string; jobs: JobService; rat
 async function handle(
   req: IncomingMessage,
   res: ServerResponse,
-  options: { token: string; jobs: JobService; ratePerMinute?: number },
+  options: { token: string; jobs: JobService; ratePerMinute?: number; posture?: ServicePosture },
   hits: Map<string, number[]>,
 ): Promise<void> {
   const url = new URL(req.url ?? "/", "http://worker.local");
@@ -43,6 +44,7 @@ async function handle(
       engine_version: "2.5.1",
       report_language: "zh",
       retention_days: 7,
+      ...(options.posture ? { posture: options.posture } : {}),
     });
     return;
   }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { isBlockedIp } from "../src/safety/ip.ts";
 import { evaluateTarget, type Lookup } from "../src/safety/target.ts";
 
 const lookup: Lookup = async (host) => {
@@ -44,6 +45,12 @@ test("rejects private, loopback, metadata, and mixed DNS answers", async () => {
     ["https://10.1.1.1/", "TARGET_PRIVATE_ADDRESS"],
     ["https://192.168.1.20/", "TARGET_PRIVATE_ADDRESS"],
     ["https://169.254.169.254/", "TARGET_PRIVATE_ADDRESS"],
+    ["https://169.254.0.23/", "TARGET_PRIVATE_ADDRESS"],
+    ["https://100.100.100.200/", "TARGET_PRIVATE_ADDRESS"],
+    ["https://198.18.0.1/", "TARGET_PRIVATE_ADDRESS"],
+    ["https://240.0.0.1/", "TARGET_PRIVATE_ADDRESS"],
+    ["https://192.0.0.8/", "TARGET_PRIVATE_ADDRESS"],
+    ["https://metadata.tencentyun.com/latest/meta-data/", "TARGET_HOST_REJECTED"],
     ["https://[::1]/", "TARGET_PRIVATE_ADDRESS"],
     ["https://metadata.example/", "TARGET_PRIVATE_ADDRESS"],
     ["https://rebind.example/", "TARGET_PRIVATE_ADDRESS"],
@@ -75,4 +82,11 @@ test("synthetic host is http on the docker network only", async () => {
   const closed = await evaluateTarget("http://fixture-site:8080/", { lookup, syntheticHosts: new Set() });
   assert.equal(closed.ok, false);
   if (!closed.ok) assert.equal(closed.code, "TARGET_PORT_REJECTED");
+});
+
+test("cloud metadata and documentation ranges stay blocked", () => {
+  for (const ip of ["169.254.0.23", "::ffff:169.254.169.254", "100.100.100.200", "198.18.1.1", "240.1.1.1", "192.0.0.8"]) {
+    assert.equal(isBlockedIp(ip), true, ip);
+  }
+  assert.equal(isBlockedIp("93.184.216.34"), false);
 });

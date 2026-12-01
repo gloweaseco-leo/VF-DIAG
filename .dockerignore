@@ -4,4 +4,7 @@ data
 docs
 *.log
 .env
+.env.*
+jobs-export
+ops/cloud/receipts
 agent-tools

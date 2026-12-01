@@ -11,11 +11,23 @@ export function modelAuthorizationTextHash(): string {
 
 export const LOCAL_DEV_TOKEN = "local-docker-dev-token-change-me";
 
-export function assertServiceToken(token: string | undefined, options?: { localOnly?: boolean; funnel?: boolean }): string {
+export function assertServiceToken(
+  token: string | undefined,
+  options?: { localOnly?: boolean; funnel?: boolean; production?: boolean },
+): string {
   if (!token || token.trim().length < 16) {
     throw new Error("VFDIAG_SERVICE_TOKEN 至少需要 16 个字符。");
   }
   const value = token.trim();
+  if (options?.production === true) {
+    if (options.localOnly === true || options.funnel === true) {
+      throw new Error("生产环境不能同时开启本地或 Funnel 模式。");
+    }
+    if (value === LOCAL_DEV_TOKEN || value.length < 32 || new Set(value).size < 8) {
+      throw new Error("生产环境必须使用至少 32 位、不可预测的独立服务凭据，不能使用本地占位口令。");
+    }
+    return value;
+  }
   if (options?.funnel === true) {
     if (value === LOCAL_DEV_TOKEN || value.length < 32 || new Set(value).size < 8) {
       throw new Error("Funnel 入口必须使用至少 32 位、不可预测的独立服务凭据，不能使用本地占位口令。");
