@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ubuntu 24.04 host baseline for the VF-DIAG cloud worker.
+# Ubuntu 24.04 and 26.04 host baseline for the VF-DIAG cloud worker.
 # Does not install a panel, nginx, or any public listener for port 8787.
 
 set -euo pipefail
@@ -13,14 +13,17 @@ if [ ! -r /etc/os-release ]; then
 fi
 # shellcheck disable=SC1091
 . /etc/os-release
-if [ "${ID:-}" != "ubuntu" ] || [ "${VERSION_ID:-}" != "24.04" ]; then
-  echo "this baseline is for Ubuntu 24.04, found ${PRETTY_NAME:-unknown}" >&2
-  exit 1
-fi
+case "${ID:-}:${VERSION_ID:-}" in
+  ubuntu:24.04|ubuntu:26.04) ;;
+  *)
+    echo "this baseline is for Ubuntu 24.04 or 26.04, found ${PRETTY_NAME:-unknown}" >&2
+    exit 1
+    ;;
+esac
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl gnupg unattended-upgrades apt-listchanges ufw logrotate
+apt-get install -y ca-certificates curl gnupg git unattended-upgrades apt-listchanges ufw logrotate
 
 install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
