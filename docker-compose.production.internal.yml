@@ -1,5 +1,7 @@
-# Future VF private HTTPS edge. Deploy does not load this file, and this round does not start it.
-# Do not add a host port for 8787. Do not point veyfront.com here until a separate cutover.
+# Private HTTPS edge for a later VF server on the same VPC.
+# Deploy does not load this file. prepare-internal-https.sh does.
+# The host publish is the private address only. 8787 stays unpublished.
+# Do not point veyfront.com here and do not change DNS.
 
 services:
   edge:
@@ -9,6 +11,8 @@ services:
     depends_on:
       worker:
         condition: service_healthy
+    ports:
+      - "${VFDIAG_PRIVATE_BIND:?}:4443:4443"
     networks:
       - vfdiag-production
     volumes:

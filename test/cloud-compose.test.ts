@@ -18,7 +18,8 @@ test("production compose does not publish the worker or reuse the fixture subnet
   assert.match(production, /VFDIAG_PRODUCTION:\s*"1"/);
   assert.match(production, /VFDIAG_EGRESS_ALLOW:\s*"none"/);
   assert.match(production, /VFDIAG_SYNTHETIC_HOSTS:\s*""/);
-  assert.match(production, /VFDIAG_QWEN_API_KEY:\s*""/);
+  assert.equal(production.includes("VFDIAG_QWEN_API_KEY"), false);
+  assert.match(production, /VFDIAG_SITE_MODEL_BUDGET_CNY:\s*"6"/);
   assert.match(production, /VFDIAG_LOCAL_ONLY:\s*"0"/);
   assert.match(production, /VFDIAG_FUNNEL:\s*"0"/);
   assert.match(production, /vfdiag-worker:\$\{VFDIAG_GIT_SHA/);
@@ -39,7 +40,9 @@ test("production compose does not publish the worker or reuse the fixture subnet
   assert.match(funnel, /172\.16\.50\.0\/24/);
   assert.match(local, /127\.0\.0\.1:8787:8787/);
   assert.equal(local.includes("0.0.0.0:8787"), false);
-  assert.equal(/^\s*ports:/m.test(internal), false);
+  assert.match(internal, /\$\{VFDIAG_PRIVATE_BIND:\?\}:4443:4443/);
+  assert.equal(internal.includes("0.0.0.0:4443"), false);
+  assert.equal(internal.includes("8787:8787"), false);
   assert.match(internal, /profiles:\s*\["internal-https"\]/);
   const posture = await read("docker-compose.production.posture.yml");
   assert.equal(/^\s*ports:/m.test(posture), false);

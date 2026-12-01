@@ -69,21 +69,21 @@ SiteOne v2.5.1 对 HTTPS 不能用 `--resolve` 钉死地址，否则握手失败
 
 ## 6. 后续 VF 内网接入参数
 
-这些参数不含任何密钥。本轮没有内网地址、证书和放行来源，不能直接配置到 VF。
+这些参数不含任何密钥。VF 端尚未切换，DNS 保持不变。
 
 | 参数 | 值 |
 | --- | --- |
 | 调用方 | 只允许未来同地域 VF 服务器的内网来源。浏览器不直连 |
-| 协议 | HTTPS。边缘容器监听容器内 `4443`，反代 `worker:8787` |
-| 路径 | `GET /v1/health`；`POST /v1/jobs`；`GET /v1/jobs/{job_ref}`；`POST /v1/jobs/{job_ref}/cancel`；`GET /v1/jobs/{job_ref}/report`；工件 `html` 或 `json` |
-| 契约 | `contract_version=vfdiag.website-diagnosis.v1` |
+| 协议 | HTTPS。边缘绑定 VFD 内网地址的 `4443`，反代容器内 `worker:8787` |
+| 路径 | `GET /v1/health`；`POST /v1/jobs`；`GET /v1/jobs/{job_ref}`；`POST /v1/jobs/{job_ref}/cancel`；`GET /v1/jobs/{job_ref}/report`；`GET /v1/jobs/{job_ref}/commercial-report`；`GET /v1/jobs/{job_ref}/pdf`；工件 `html`、`json` 或 `pdf` |
+| 契约 | 技术报告 `vfdiag.website-diagnosis.v1`。商业报告 `vfdiag.commercial-report.v1` |
 | 鉴权 | `Authorization: Bearer`。值是服务器上单独生成的 `VFDIAG_SERVICE_TOKEN`，与 Preview / Funnel 不是同一枚 |
 | 并发 | 同时只有一个未结束任务。多余请求返回 `429 JOB_CAPACITY` |
 | 保留 | 7 天后工件删除，状态返回 `410` |
-| 模型 | 本轮关闭。扫描授权不会调用模型。费用上限保持 6 / 30 / 500 元 |
-| PDF | 本轮不设置 `VFDIAG_PRINT_ORIGIN` 与 `VFDIAG_RENDER_TOKEN`，在线技术报告仍可返回 |
-| 超时 | 单次扫描墙钟 180 秒。BFF 的等待时间要覆盖轮询，而不是只给一次短请求 |
-| 网络 | 安全组不开放 8787。将来只允许 VF 内网来源访问边缘端口，并单独批准后再启用 `internal-https` |
+| 模型 | 密钥为空。写入密钥时必须同时有 `VFDIAG_ALLOW_MODEL=1`，否则进程拒绝启动。费用上限仍是 6 / 30 / 500 元 |
+| PDF | 打印源和打印凭据必须同时配置。源必须是 HTTPS，凭据与服务 Token 分开。未获准前保持为空，在线技术报告仍可返回 |
+| 超时 | 单次扫描墙钟 180 秒。模型调用单独 1800 秒。BFF 的等待时间要覆盖轮询，而不是只给一次短请求 |
+| 网络 | 安全组不开放 8787。内网边缘只绑定 VPC 地址的 4443，防火墙只放行 `10.1.0.0/22`。不改 DNS，不把 veyfront.com 指过来 |
 
 ## 7. 广州主机验收
 
@@ -127,7 +127,24 @@ SiteOne v2.5.1 对 HTTPS 不能用 `--resolve` 钉死地址，否则握手失败
 - HTTPS 扫描过程中的 DNS 重绑定仍靠准入时的混合地址检查和容器出站过滤。验收确认了元数据和测试子网被拒绝；没有架设可控 DNS。
 - 个人电脑没有在验收时关机。云端进程不挂在这台电脑上，服务器重启后 Worker 自己恢复。
 
-## 11. 开发机上的较早验收
+## 11. P0-C03 内网接入、商业报告与退出方案
+
+VF 的 2 核 4G 服务器已续费。ICP 备案仍在审核。VEYFRONT 预览分支尚未获准合并。因此本阶段只在 VFD 服务器上准备接入，不改 VEYFRONT，不改 DNS，不做 VF 端联调，也不开放公网诊断。
+
+内网 HTTPS 由 `ops/cloud/prepare-internal-https.sh` 启动。它生成只含本机内网地址和 `vfdiag.internal` 的证书，把 Caddy `4443` 绑到 `10.x` 地址，并让防火墙只接受 `10.1.0.0/22`。8787 仍然不发布。证书私钥留在服务器 `/var/lib/vfdiag-deploy/certs`，不进入仓库。
+
+商业报告和 PDF 不再被 Compose 强制写成空字符串，改由 `.env.production` 提供。当前文件保持为空，所以不会调用模型，也不会请求打印页。费用上限仍由 Compose 固定。合成验收栈继续强制清空模型密钥。
+
+镜像回滚仍用 `ops/cloud/rollback.sh`。一次新的部署会先把正在运行的清单复制为 `previous.json`。Buildx 替换同一标签后，脚本使用 revision 一致的镜像标签，不重新构建。
+
+旧 Worker 退出留到 VF 正式切换获准之后，本阶段不执行：
+
+1. 保持个人电脑上的本地 Worker 和 Funnel 继续运行。
+2. VF 从自己的内网地址访问 `https://<VFD 内网地址>:4443`，校验证书指纹，并使用独立的生产 Bearer Token。
+3. 确认新任务只进入云端后，停止本地 Worker 接受新任务，等待唯一的在途任务结束，备份本地数据卷，再停止本地 Compose。Funnel 在备份确认后关闭。
+4. 切换失败时，VF 继续使用原来的入口。云端用上一份镜像清单回滚，不改 DNS。
+
+## 12. 开发机上的较早验收
 
 2026-12-01 在开发机 Docker 上先跑通 `ops/cloud/verify-synthetic.sh`。广州主机的结果以第 7 节为准。
 

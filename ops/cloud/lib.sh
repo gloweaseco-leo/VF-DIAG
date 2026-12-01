@@ -31,10 +31,22 @@ refuse_published_token() {
   fi
   qwen="$(sed -n 's/^VFDIAG_QWEN_API_KEY=//p' "$file" | head -n 1 | tr -d '\r')"
   if [ -n "$qwen" ] && [ "${VFDIAG_ALLOW_MODEL:-}" != "1" ]; then
-    echo "refusing a model key; this staging round does not call a paid model" >&2
+    echo "refusing a model key without VFDIAG_ALLOW_MODEL=1" >&2
     exit 1
   fi
-  unset token local_token qwen
+  origin="$(sed -n 's/^VFDIAG_PRINT_ORIGIN=//p' "$file" | head -n 1 | tr -d '\r')"
+  render="$(sed -n 's/^VFDIAG_RENDER_TOKEN=//p' "$file" | head -n 1 | tr -d '\r')"
+  if [ -n "$origin" ] || [ -n "$render" ]; then
+    case "$origin" in
+      https://*) ;;
+      *) echo "production print origin must be https and paired with a render token" >&2; exit 1 ;;
+    esac
+    if [ "${#render}" -lt 32 ] || [ "$render" = "$token" ]; then
+      echo "production render token must be independent and at least 32 characters" >&2
+      exit 1
+    fi
+  fi
+  unset token local_token qwen origin render
 }
 
 production_compose() {
