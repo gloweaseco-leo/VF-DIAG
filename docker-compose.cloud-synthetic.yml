@@ -10,6 +10,7 @@ services:
       context: .
       args:
         GIT_SHA: ${VFDIAG_GIT_SHA:?set VFDIAG_GIT_SHA}
+        APT_MIRROR: ${VFDIAG_APT_MIRROR:-}
     command: ["node", "src/fixture-site.ts"]
     environment:
       FIXTURE_BIND: 0.0.0.0

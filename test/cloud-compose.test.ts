@@ -25,6 +25,8 @@ test("production compose does not publish the worker or reuse the fixture subnet
   assert.match(production, /restart:\s*unless-stopped/);
   assert.match(production, /mem_limit:\s*3g/);
   assert.match(production, /subnet:\s*172\.16\.80\.0\/24/);
+  assert.match(production, /APT_MIRROR:\s*\$\{VFDIAG_APT_MIRROR:-\}/);
+  assert.equal(production.includes("mirrors.tencentyun.com"), false);
 
   assert.equal(synthetic.includes("172.16.50.0/24"), false);
   assert.equal(/^\s*ports:/m.test(synthetic), false);

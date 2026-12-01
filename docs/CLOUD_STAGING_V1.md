@@ -40,6 +40,7 @@ Caddy :4443  --docker 网络-->  worker:8787
 ## 3. 版本与运行边界
 
 - 镜像标签是 `vfdiag-worker:<git sha>`，标签里同时写入 SiteOne v2.5.1 与其 tarball SHA-256。
+- 构建默认仍使用 `deb.debian.org`。广州主机访问该地址只有约 16KB/s，部署时设置 `VFDIAG_APT_MIRROR=http://mirrors.tencentyun.com/debian`。这个变量不会写入镜像的运行配置。
 - 契约仍是 `vfdiag.website-diagnosis.v1`。报告投影、7 天保留、单任务并发、模型费用上限都没有改产品含义。
 - 费用上限固定为单站 6 元、上海自然日 30 元、自然月 500 元。
 - 容器上限是 1.5 CPU、3G 内存、512 个进程。给 2 核 8G 的系统留出余量。

@@ -1,5 +1,20 @@
 FROM node:24-bookworm-slim
 
+# Empty by default, so other hosts keep deb.debian.org. Guangzhou sets a reachable mirror.
+ARG APT_MIRROR=
+RUN if [ -n "$APT_MIRROR" ]; then \
+      case "$APT_MIRROR" in \
+        http://*|https://*) ;; \
+        *) echo "refusing apt mirror" >&2; exit 1 ;; \
+      esac; \
+      if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+        sed -i "s|http://deb.debian.org/debian|${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources; \
+      fi; \
+      if [ -f /etc/apt/sources.list ]; then \
+        sed -i "s|http://deb.debian.org/debian|${APT_MIRROR}|g" /etc/apt/sources.list; \
+      fi; \
+    fi
+
 # The glibc release needs glibc 2.38+. Debian bookworm has 2.36, so the image uses the musl build.
 ARG SITEONE_VERSION=2.5.1
 ARG SITEONE_TARBALL_SHA256=bd96b9502563aea2581fc248625871e69b60d7f1bb68a484f226c551c73706fd
