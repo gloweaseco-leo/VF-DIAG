@@ -2,16 +2,20 @@ import { lookup } from "node:dns/promises";
 import path from "node:path";
 import { assertServiceToken } from "./http/request.ts";
 import { createHttpServer } from "./http/server.ts";
+import { assertProductionPosture, readServicePosture } from "./production.ts";
 import { fetchPrintPdf } from "./commercial/pdf.ts";
 import { createProductionAnalyzer } from "./commercial/qwen.ts";
 import { readBudgetCaps } from "./jobs/admission.ts";
 import { createJobService } from "./jobs/service.ts";
 import { runSiteOne } from "./siteone/run.ts";
 
+assertProductionPosture(process.env);
+const production = process.env.VFDIAG_PRODUCTION === "1";
 const funnel = process.env.VFDIAG_FUNNEL === "1";
 const token = assertServiceToken(process.env.VFDIAG_SERVICE_TOKEN, {
   localOnly: process.env.VFDIAG_LOCAL_ONLY === "1",
   funnel,
+  production,
 });
 const port = Number(process.env.VFDIAG_PORT ?? 8787);
 const bind = process.env.VFDIAG_BIND ?? "127.0.0.1";
@@ -45,7 +49,12 @@ const jobs = createJobService({
 });
 
 await jobs.recover();
-const server = createHttpServer({ token, jobs, ratePerMinute: funnel ? 180 : 0 });
+const server = createHttpServer({
+  token,
+  jobs,
+  ratePerMinute: funnel ? 180 : 0,
+  posture: readServicePosture(process.env, syntheticHosts.size),
+});
 server.listen(port, bind, () => {
   console.log(`vf-diag listening on ${bind}:${port}`);
 });

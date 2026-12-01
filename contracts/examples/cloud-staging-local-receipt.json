@@ -1,0 +1,24 @@
+{
+  "acceptance": "NOT_CLOUD_STAGING_VERIFIED",
+  "local_synthetic_chain": "passed",
+  "recorded_at": "2026-12-01",
+  "git_head_at_build": "76878a5b1317a4df3a49706a839467770efc6b3d",
+  "image_id": "sha256:80be207adc1e2e12b7701f9af89d3350ea3092dea4cd32f8e9fab8a7f7b7bb92",
+  "engine_version": "2.5.1",
+  "published_8787": false,
+  "restart_policy": "unless-stopped",
+  "production_posture": {
+    "mode": "production",
+    "synthetic_hosts": false,
+    "egress_filter": true
+  },
+  "scan_ms": 14132,
+  "worker_peak_memory": "102MiB / 3GiB",
+  "worker_peak_cpu_percent": 85.81,
+  "report_survived_container_restart": true,
+  "interrupted_job_reason": "WORKER_RESTARTED",
+  "backup_restore": true,
+  "host_reboot": "NOT_TESTED",
+  "cloud_host": "NOT_AVAILABLE",
+  "paid_model": "not_called"
+}

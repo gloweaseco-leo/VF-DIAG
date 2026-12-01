@@ -1,0 +1,6 @@
+*.sh text eol=lf
+docker/entrypoint.sh text eol=lf
+docker/vfdiag-egress.sh text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
+ops/cloud/Caddyfile.internal text eol=lf

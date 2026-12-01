@@ -1,0 +1,22 @@
+# Private HTTPS edge for a later VF server on the same VPC.
+# Deploy does not load this file. prepare-internal-https.sh does.
+# The host publish is the private address only. 8787 stays unpublished.
+# Do not point veyfront.com here and do not change DNS.
+
+services:
+  edge:
+    image: caddy:2.8.4
+    profiles: ["internal-https"]
+    restart: unless-stopped
+    depends_on:
+      worker:
+        condition: service_healthy
+    ports:
+      - "${VFDIAG_PRIVATE_BIND:?}:4443:4443"
+    networks:
+      - vfdiag-production
+    volumes:
+      - ./ops/cloud/Caddyfile.internal:/etc/caddy/Caddyfile:ro
+      - /var/lib/vfdiag-deploy/certs:/certs:ro
+    mem_limit: 128m
+    cpus: "0.25"

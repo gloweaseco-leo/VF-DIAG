@@ -1,0 +1,12 @@
+# Short-lived production posture check. It does not use the long-lived production volume.
+
+volumes:
+  vfdiag-production-data:
+    name: vfdiag-production-posture-data
+
+networks:
+  vfdiag-production:
+    name: vfdiag-production-posture
+    ipam:
+      config: !override
+        - subnet: 172.16.81.0/24

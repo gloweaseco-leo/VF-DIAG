@@ -1,5 +1,20 @@
 FROM node:24-bookworm-slim
 
+# Empty by default, so other hosts keep deb.debian.org. Guangzhou sets a reachable mirror.
+ARG APT_MIRROR=
+RUN if [ -n "$APT_MIRROR" ]; then \
+      case "$APT_MIRROR" in \
+        http://*|https://*) ;; \
+        *) echo "refusing apt mirror" >&2; exit 1 ;; \
+      esac; \
+      if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+        sed -i "s|http://deb.debian.org/debian|${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources; \
+      fi; \
+      if [ -f /etc/apt/sources.list ]; then \
+        sed -i "s|http://deb.debian.org/debian|${APT_MIRROR}|g" /etc/apt/sources.list; \
+      fi; \
+    fi
+
 # The glibc release needs glibc 2.38+. Debian bookworm has 2.36, so the image uses the musl build.
 ARG SITEONE_VERSION=2.5.1
 ARG SITEONE_TARBALL_SHA256=bd96b9502563aea2581fc248625871e69b60d7f1bb68a484f226c551c73706fd
@@ -42,13 +57,19 @@ COPY contracts ./contracts
 COPY fixtures ./fixtures
 COPY src ./src
 
+ARG GIT_SHA=unknown
 ENV NODE_ENV=production \
     VFDIAG_BIND=0.0.0.0 \
     VFDIAG_PORT=8787 \
     VFDIAG_DATA_DIR=/var/lib/vfdiag \
     SITEONE_BIN=/usr/local/bin/siteone-crawler \
     SITEONE_VERSION=2.5.1 \
-    VFDIAG_CHROMIUM=/usr/bin/chromium
+    VFDIAG_CHROMIUM=/usr/bin/chromium \
+    VFDIAG_GIT_SHA=${GIT_SHA}
+LABEL org.opencontainers.image.title="vfdiag-worker" \
+      org.opencontainers.image.revision="${GIT_SHA}" \
+      vfdiag.siteone.version="2.5.1" \
+      vfdiag.siteone.tarball.sha256="bd96b9502563aea2581fc248625871e69b60d7f1bb68a484f226c551c73706fd"
 
 EXPOSE 8787
 ENTRYPOINT ["vfdiag-entrypoint"]

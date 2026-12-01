@@ -12,6 +12,8 @@
     "m0-check": "node src/m0-check.ts",
     "local-bff": "node src/local-bff-check.ts",
     "issue-token": "node src/issue-service-token.ts",
-    "i2-check": "node src/i2-check.ts"
+    "issue-production-token": "node src/issue-production-token.ts",
+    "i2-check": "node src/i2-check.ts",
+    "cloud-synthetic-check": "node src/cloud-synthetic-check.ts"
   }
 }

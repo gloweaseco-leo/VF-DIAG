@@ -20,6 +20,14 @@ const server = createServer((req, res) => {
     res.end();
     return;
   }
+  if (requested === "/hold") {
+    setTimeout(() => {
+      if (res.writableEnded) return;
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.end("<!doctype html><title>hold</title>");
+    }, 15_000);
+    return;
+  }
   if (requested === "/subresource.html") {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
     res.end(

@@ -1,0 +1,71 @@
+# Cloud production worker. Do not combine this file with the local, synthetic, or Funnel compose files.
+# Port 8787 stays on the compose network. Nothing here publishes it to the host.
+
+name: vfdiag-production
+
+services:
+  worker:
+    image: vfdiag-worker:${VFDIAG_GIT_SHA:?set VFDIAG_GIT_SHA}
+    build:
+      context: .
+      args:
+        GIT_SHA: ${VFDIAG_GIT_SHA:?set VFDIAG_GIT_SHA}
+        APT_MIRROR: ${VFDIAG_APT_MIRROR:-}
+    restart: unless-stopped
+    init: true
+    env_file:
+      - path: ${VFDIAG_PRODUCTION_ENV_FILE:-.env.production}
+        required: true
+    environment:
+      VFDIAG_PRODUCTION: "1"
+      VFDIAG_LOCAL_ONLY: "0"
+      VFDIAG_FUNNEL: "0"
+      VFDIAG_SYNTHETIC_HOSTS: ""
+      VFDIAG_EGRESS_FILTER: "1"
+      VFDIAG_EGRESS_ALLOW: "none"
+      VFDIAG_BIND: "0.0.0.0"
+      VFDIAG_SITE_MODEL_BUDGET_CNY: "6"
+      VFDIAG_DAILY_MODEL_BUDGET_CNY: "30"
+      VFDIAG_MONTHLY_MODEL_BUDGET_CNY: "500"
+    expose:
+      - "8787"
+    volumes:
+      - vfdiag-production-data:/var/lib/vfdiag
+    networks:
+      - vfdiag-production
+    cap_add:
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 3g
+    cpus: "1.5"
+    pids_limit: 512
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8787/v1/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  vfdiag-production-data:
+    name: vfdiag-production-data
+
+networks:
+  vfdiag-production:
+    name: vfdiag-production
+    ipam:
+      config:
+        - subnet: 172.16.80.0/24

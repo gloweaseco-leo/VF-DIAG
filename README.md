@@ -96,5 +96,7 @@ tailscale funnel --bg --https=10000 http://127.0.0.1:8787
 
 `npm run issue-token` writes a 32-byte random `VFDIAG_SERVICE_TOKEN` into gitignored `.env` and does not print it. Put that same variable on the Vercel Preview project. It is not a VRAE key. `VFDIAG_FUNNEL=1` refuses the placeholder and caps one caller at 180 requests a minute, which covers one diagnosis polled every two seconds. The funnel overlay also turns on container egress filtering: private, loopback, link-local, metadata and CGNAT destinations are rejected, while Docker DNS and the pinned `172.16.50.0/24` fixture subnet stay reachable. `npm run i2-check` records the public health check, auth rejection, synthetic diagnosis, redirect, subresource, egress, timeout and restart evidence without writing the token.
 
+Cloud staging uses a separate compose project, `docker-compose.production.yml`. It does not publish port 8787, does not reuse this machine's token, Funnel flag, or `172.16.50.0/24` egress allow, and it does not replace the local worker. Private HTTPS for a later same-VPC VF server is prepared separately and does not change veyfront.com. See [docs/CLOUD_STAGING_V1.md](docs/CLOUD_STAGING_V1.md).
+
 ---
 2026-11-22 · VEYFRONT Owner decision · No implementation or public deployment yet.

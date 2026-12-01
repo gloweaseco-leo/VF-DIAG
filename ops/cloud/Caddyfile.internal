@@ -1,0 +1,9 @@
+{
+	admin off
+	auto_https off
+}
+
+:4443 {
+	tls /certs/server.crt /certs/server.key
+	reverse_proxy worker:8787
+}

@@ -1,8 +1,9 @@
 #!/bin/sh
 # Drop scanner traffic to private, link-local, metadata and CGNAT addresses.
-# Docker DNS and one explicit compose subnet stay open. Public addresses stay open.
+# Docker DNS stays open. An extra subnet is opt-in. Production sets VFDIAG_EGRESS_ALLOW=none.
+# The local Funnel overlay is the only supported place that sets 172.16.50.0/24.
 set -eu
-allow="${VFDIAG_EGRESS_ALLOW:-172.16.50.0/24}"
+allow="${VFDIAG_EGRESS_ALLOW-none}"
 
 if ! iptables -N VFDIAG_EGRESS 2>/dev/null; then
   iptables -F VFDIAG_EGRESS
@@ -11,7 +12,14 @@ iptables -C OUTPUT -j VFDIAG_EGRESS 2>/dev/null || iptables -I OUTPUT 1 -j VFDIA
 iptables -A VFDIAG_EGRESS -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
 iptables -A VFDIAG_EGRESS -d 127.0.0.11 -j RETURN
 iptables -A VFDIAG_EGRESS -m owner --uid-owner 0 -d 127.0.0.1 -p tcp --dport 8787 -j RETURN
-iptables -A VFDIAG_EGRESS -d "$allow" -j RETURN
+if [ "$allow" = "none" ]; then
+  :
+elif [ -n "$allow" ]; then
+  iptables -A VFDIAG_EGRESS -d "$allow" -j RETURN
+else
+  echo "vfdiag-egress: VFDIAG_EGRESS_ALLOW is empty" >&2
+  exit 1
+fi
 for net in \
   0.0.0.0/8 \
   10.0.0.0/8 \
@@ -19,6 +27,7 @@ for net in \
   127.0.0.0/8 \
   169.254.0.0/16 \
   172.16.0.0/12 \
+  192.0.0.0/24 \
   192.0.2.0/24 \
   192.168.0.0/16 \
   198.18.0.0/15 \
@@ -46,6 +55,9 @@ if command -v ip6tables >/dev/null 2>&1 && ip6tables -L OUTPUT >/dev/null 2>&1; 
   ip6tables -A VFDIAG_EGRESS -d ::ffff:127.0.0.0/104 -j REJECT
   ip6tables -A VFDIAG_EGRESS -d ::ffff:169.254.0.0/112 -j REJECT
   ip6tables -A VFDIAG_EGRESS -d ::ffff:172.16.0.0/108 -j REJECT
+  ip6tables -A VFDIAG_EGRESS -d ::ffff:192.0.0.0/120 -j REJECT
   ip6tables -A VFDIAG_EGRESS -d ::ffff:192.168.0.0/112 -j REJECT
+  ip6tables -A VFDIAG_EGRESS -d ::ffff:198.18.0.0/111 -j REJECT
+  ip6tables -A VFDIAG_EGRESS -d ::ffff:240.0.0.0/100 -j REJECT
   ip6tables -A VFDIAG_EGRESS -j RETURN
 fi
