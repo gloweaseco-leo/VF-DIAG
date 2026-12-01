@@ -1,6 +1,6 @@
 # VF-DIAG 云端预备 V1
 
-**状态：流程和安全闸门已进入仓库。没有广州主机的登录与实测之前，不得记为 `CLOUD_STAGING_VERIFIED`，也不得当作公众诊断服务已开放。**
+**状态：广州主机上的云端暂存验收为 `CLOUD_STAGING_VERIFIED`。这只表示 Worker 已在独立服务器上通过合成验收，不表示公众诊断服务已开放。**
 
 本文件只描述 VF-DIAG 自己的云端 Worker。它不修改 VEYFRONT、不改域名、不切换现有正式连接，也不关闭个人电脑上的本地 Worker。
 
@@ -85,9 +85,51 @@ SiteOne v2.5.1 对 HTTPS 不能用 `--resolve` 钉死地址，否则握手失败
 | 超时 | 单次扫描墙钟 180 秒。BFF 的等待时间要覆盖轮询，而不是只给一次短请求 |
 | 网络 | 安全组不开放 8787。将来只允许 VF 内网来源访问边缘端口，并单独批准后再启用 `internal-https` |
 
-## 7. 本机已经完成的验收
+## 7. 广州主机验收
 
-2026-12-01 在开发机 Docker 上跑通 `ops/cloud/verify-synthetic.sh`。这不是广州主机的结果，不能代替 `CLOUD_STAGING_VERIFIED`。
+2026-12-01 在腾讯云广州三区的新机器上完成部署。公网地址 `1.12.231.39`，内网地址 `10.1.0.17/22`，实例 `ins-osnqah40`。系统是 Ubuntu 26.04 LTS，内核 `7.0.0-30-generic`，2 核，内存 7.5GiB，系统盘 79G。SSH 账号是 `ubuntu`。主机没有网站、宝塔或原有 Worker。Docker Engine 29.10.1，Compose v5.8.1。
+
+运行版本是提交 `4901fd5e3b5a2b096d70254bf31d62a124924ada`。当前镜像 `sha256:a31906b000ecc855daba4f2c79b4643398586e731fdc6b68ed3163524dab57fd`。SiteOne 为 v2.5.1，构建日志中的 tarball 校验结果是 `bd96b9502563aea2581fc248625871e69b60d7f1bb68a484f226c551c73706fd  /tmp/siteone.tar.gz: OK`。容器内版本输出为 `2.5.1.20260627`。
+
+生产健康检查为 `mode=production`、无合成白名单、出站过滤开启。8787 没有宿主机映射。从操作电脑探测，22 端口可达，80、443、8787 的 TCP 连接不成功。防火墙拒绝 8787。重启策略是 `unless-stopped`。
+
+合成验收在独立项目里通过，整段 16.3 秒，其中扫描 5.0 秒。报告 200，产品和联系观察都是 `OBSERVED`。鉴权失败为 401，私网和云元数据被拒绝，第二个并发任务为 `429 JOB_CAPACITY`，重定向为 `UNSAFE_OFFHOST`，付费模型为 `MODEL_NOT_AUTHORIZED`。容器重启后报告仍在，被打断的任务原因是 `WORKER_RESTARTED`。合成卷的备份清空再恢复后，报告重新可读。采样峰值约 93MiB，CPU 约 40%。验收后主机可用内存约 6.7GiB，磁盘占用 8.7G。这次没有生成 PDF。
+
+生产卷备份写到 `/var/backups/vfdiag/vfdiag-20261201T134004Z.tgz`，权限 600。随后用回滚脚本按记录的提交重新创建容器，健康检查恢复。Buildx 再次构建同一标签后，原先记录的 manifest id 已不在本地镜像库；脚本改为使用带有相同 revision 标签的镜像，并把清单改成仍可解析的 id。宿主机重启后，Docker 和采样计时器自行启动，Worker 健康，8787 仍未监听。
+
+这次会话没有关闭个人电脑。Worker 只运行在这台云服务器上，不依赖个人电脑上的 Docker 或 Funnel。本地其他项目容器没有被停止。
+
+2 核 8G 完成了这次不含 PDF 的单任务合成验收，余量充足。更长的客户站扫描仍受容器 1.5 CPU、3G 内存和 180 秒墙钟限制。
+
+## 8. 构建依赖与校验
+
+广州主机上的实测：
+
+| 依赖 | 结果 | 校验 |
+| --- | --- | --- |
+| `deb.debian.org` | 可达，包下载约 16KB/s | 未改用它做最终构建 |
+| `mirrors.tencentyun.com/debian` | 约 8MB/s，已用于本次构建 | 源条目仍指向 Debian 官方钥匙环 `Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg`，没有关闭签名 |
+| GitHub 上的 SiteOne v2.5.1 压缩包 | 可达，约 18KB/s，最终下完 | Dockerfile 里的 SHA256 校验保持原值，构建输出 `OK` |
+| `registry-1.docker.io` | DNS 结果不能连上 Docker Hub | 通过 `mirror.ccs.tencentyun.com` 拉取，Node 镜像 digest `sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f`，Alpine `3.20.3` digest `sha256:1e42bbe2508154c9126d48c2b8a75420c3544343bf86fd041fb7527e017a4b4a` |
+| `ghcr.io` | 可达 | 本轮镜像没有从这里拉取 |
+
+`VFDIAG_APT_MIRROR` 只在构建时替换 Debian 源地址，默认仍是官方源。它不进入容器的运行环境，也不替换 SiteOne 的下载地址或哈希。
+
+## 9. 后续 CI/CD
+
+后续标准路径是：CI 在能够稳定访问 GitHub 和 Debian 官方源的环境里预构建镜像，保留 apt 签名和 SiteOne SHA256 校验，把镜像推到国内镜像仓库；生产服务器只按 digest 拉取并部署。这样广州主机不再现拉海外构建依赖。
+
+本轮不新建镜像仓库，不购买额外云资源，也不把现有部署改成那条路径。
+
+## 10. 尚未切换
+
+- 内网证书、VF 来源地址和正式连接都还没有切换。后续 VF 使用同地域内网访问 `10.1.0.17`，边缘端口仍按第 6 节，不要开放 8787。
+- HTTPS 扫描过程中的 DNS 重绑定仍靠准入时的混合地址检查和容器出站过滤。验收确认了元数据和测试子网被拒绝；没有架设可控 DNS。
+- 个人电脑没有在验收时关机。云端进程不挂在这台电脑上，服务器重启后 Worker 自己恢复。
+
+## 11. 开发机上的较早验收
+
+2026-12-01 在开发机 Docker 上先跑通 `ops/cloud/verify-synthetic.sh`。广州主机的结果以第 7 节为准。
 
 - 单元测试 62 项通过。
 - 生产姿态容器健康检查为 `mode=production`、无合成白名单、出站过滤开启。8787 没有宿主机映射。重启策略是 `unless-stopped`。
@@ -98,11 +140,4 @@ SiteOne v2.5.1 对 HTTPS 不能用 `--resolve` 钉死地址，否则握手失败
 - 合成 Worker 采样峰值约 102MiB / 3GiB，CPU 峰值约 86%。这次没有调用浏览器打印。
 - 验收使用独立项目名，结束时已删除临时容器和卷。当时 Docker 里原有的其他项目容器仍在运行。本地 VF-DIAG Worker 这次本来就没有在跑，脚本也没有去启动或关闭它。
 
-镜像 ID：`sha256:80be207adc1e2e12b7701f9af89d3350ea3092dea4cd32f8e9fab8a7f7b7bb92`。构建时 HEAD 是 `76878a5b1317a4df3a49706a839467770efc6b3d`，工作区含本轮尚未提交的云端改动。SiteOne 仍是 v2.5.1。
-
-## 8. 尚未完成
-
-- 仓库和本机都没有这台广州服务器的地址、SSH 密钥或控制台权限。因此没有那台机器的 CPU、内存、磁盘、系统重启，以及个人电脑关闭后云端仍独立运行的证据。
-- 2 核 8G 是否够用，要等同一套合成验收在目标机器上的采样。本机峰值只说明一次不含 PDF 的合成扫描远低于 3G 上限，不能外推成正式客户站或打印任务的结论。
-- 内网证书、VF 来源地址和正式切换都不在本轮。
-- HTTPS 扫描过程中的 DNS 重绑定仍靠出站过滤兜底。验收证明了过滤拒绝元数据和测试子网；没有架设可控 DNS，所以没有做一次真实重绑定实验。
+镜像 ID：`sha256:80be207adc1e2e12b7701f9af89d3350ea3092dea4cd32f8e9fab8a7f7b7bb92`。构建时 HEAD 是 `76878a5b1317a4df3a49706a839467770efc6b3d`。SiteOne 仍是 v2.5.1。

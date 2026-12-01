@@ -16,7 +16,20 @@ if [ -z "$previous_sha" ] || [ -z "$previous_image" ]; then
   echo "previous manifest is missing the image identity" >&2
   exit 1
 fi
-docker image inspect "$previous_image" >/dev/null
+if ! docker image inspect "$previous_image" >/dev/null 2>&1; then
+  echo "recorded image id is no longer stored; using vfdiag-worker:${previous_sha}" >&2
+  recorded_image="$previous_image"
+  previous_image="vfdiag-worker:${previous_sha}"
+  docker image inspect "$previous_image" >/dev/null
+  resolved="$(docker image inspect --format '{{.Id}}' "$previous_image")"
+  sed -i "s#${recorded_image}#${resolved}#" /var/lib/vfdiag-deploy/previous.json
+  previous_image="$resolved"
+fi
+revision="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$previous_image")"
+if [ "$revision" != "$previous_sha" ]; then
+  echo "image revision does not match the recorded commit" >&2
+  exit 1
+fi
 docker tag "$previous_image" "vfdiag-worker:${previous_sha}"
 export VFDIAG_GIT_SHA="$previous_sha"
 production_compose up -d --no-build --force-recreate --wait
